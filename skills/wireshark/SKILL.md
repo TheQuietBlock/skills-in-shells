@@ -40,8 +40,8 @@ tshark -D
 sudo tshark -i eth0 -b filesize:100000 -b files:10 -w capture.pcapng
 # filesize in KB; keeps the last 10 × 100MB files
 
-# Capture only relevant traffic using a BPF capture filter
-sudo tshark -i eth0 -f "host 10.0.0.5 and port 443" -w target.pcapng
+# Capture only relevant traffic using a BPF capture filter (prefer dumpcap/wireshark group over sudo)
+sudo tshark -i eth0 -f "host 10.0.0.5 and port 443" -a duration:60 -a filesize:50000 -w target.pcapng
 
 # Capture with packet count limit
 sudo tshark -i eth0 -c 1000 -w sample.pcapng
@@ -93,9 +93,10 @@ tshark -r capture.pcapng -Y "tls.handshake.type == 1" \
 ### Step 4: Extract Files and Credentials (from PCAPs you own)
 
 ```bash
-# Export HTTP objects (images, scripts, downloads)
+# Export HTTP objects into a restricted quarantine directory (never execute exported files directly)
+mkdir -m 0700 -p ./http-objects/
 tshark -r capture.pcapng --export-objects http,./http-objects/
-ls http-objects/
+ls -la http-objects/
 
 # Extract FTP-DATA transfers
 tshark -r capture.pcapng --export-objects ftp-data,./ftp-files/
@@ -111,8 +112,10 @@ tshark -r capture.pcapng -q -z follow,tcp,ascii,0
 ### Step 5: Decrypt TLS (with keys you legitimately control)
 
 ```bash
-# Client-side: set SSLKEYLOGFILE before launching the browser
+# Client-side: restrict keylog permissions, set SSLKEYLOGFILE, then unset and delete when done
+umask 077
 export SSLKEYLOGFILE=~/tls-keys.log
+chmod 600 ~/tls-keys.log
 firefox &
 # All session keys are appended as the browser negotiates TLS
 
@@ -120,6 +123,10 @@ firefox &
 # Or via CLI:
 tshark -r traffic.pcapng -o tls.keylog_file:~/tls-keys.log \
   -Y "http.request" -T fields -e http.host -e http.request.uri
+
+# Clean up after capture
+unset SSLKEYLOGFILE
+rm -f ~/tls-keys.log
 ```
 
 ## Examples

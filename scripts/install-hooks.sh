@@ -15,15 +15,17 @@ log_error() {
 # Determine script directory and repository root
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(dirname "$SCRIPT_DIR")"
-GIT_DIR="$REPO_ROOT/.git"
 HOOKS_SRC_DIR="$SCRIPT_DIR/git-hooks"
-HOOKS_DEST_DIR="$GIT_DIR/hooks"
 
 # 1. Validation
-if [ ! -d "$GIT_DIR" ]; then
-    log_error "The directory .git was not found at $REPO_ROOT. Is this a git repository?"
+if ! HOOKS_DEST_DIR="$(git -C "$REPO_ROOT" rev-parse --git-path hooks 2>/dev/null)"; then
+    log_error "Not a git repository at $REPO_ROOT."
     exit 1
 fi
+case "$HOOKS_DEST_DIR" in
+    /*) ;;
+    *) HOOKS_DEST_DIR="$REPO_ROOT/$HOOKS_DEST_DIR" ;;
+esac
 
 if [ ! -d "$HOOKS_SRC_DIR" ]; then
     log_error "Source hook directory not found at $HOOKS_SRC_DIR"
@@ -38,6 +40,9 @@ log_info "Installing Git hooks..."
 
 # Copy pre-push hook
 if [ -f "$HOOKS_SRC_DIR/pre-push" ]; then
+    if [ -f "$HOOKS_DEST_DIR/pre-push" ]; then
+        log_info "Overwriting existing pre-push hook at $HOOKS_DEST_DIR/pre-push"
+    fi
     log_info "Copying pre-push hook to $HOOKS_DEST_DIR"
     cp "$HOOKS_SRC_DIR/pre-push" "$HOOKS_DEST_DIR/pre-push"
     chmod +x "$HOOKS_DEST_DIR/pre-push"

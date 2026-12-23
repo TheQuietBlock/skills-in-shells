@@ -21,12 +21,14 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASES = "https://api.github.com/repos/manavmishra/ZeroSlop/releases/latest"
 TIMEOUT = 2.5
+MAX_RESPONSE_BYTES = 65536
 
 
 def local_version():
@@ -56,9 +58,12 @@ def latest_version():
         req = urllib.request.Request(RELEASES, headers={"Accept": "application/vnd.github+json",
                                                         "User-Agent": "zero-slop-version-check"})
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
-            tag = json.load(r).get("tag_name", "")
+            raw = r.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_RESPONSE_BYTES:
+            return None
+        tag = json.loads(raw.decode("utf-8")).get("tag_name", "")
         return tag.lstrip("vV") or None
-    except Exception:
+    except (OSError, urllib.error.URLError, json.JSONDecodeError, UnicodeDecodeError, ValueError):
         return None  # fail open: offline, rate-limited, or no release yet
 
 
@@ -66,7 +71,7 @@ def install_hint():
     """The right update command for how this copy was installed."""
     if (ROOT / ".git").exists():
         return "git -C %s pull" % ROOT
-    return "npx skills add manavmishra/ZeroSlop --global   # re-run to update"
+    return "Review release notes/tag before updating: npx skills add manavmishra/ZeroSlop --global"
 
 
 def check():

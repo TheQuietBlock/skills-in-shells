@@ -15,21 +15,23 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 $RepoRoot = Split-Path -Path $PSScriptRoot -Parent
-$GitDir = Join-Path -Path $RepoRoot -ChildPath ".git"
 $HooksSrcDir = Join-Path -Path $PSScriptRoot -ChildPath "git-hooks"
-$HooksDestDir = Join-Path -Path $GitDir -ChildPath "hooks"
 
 Write-Output "Starting Git hook installation..."
 
 # 1. Validation
-if (-not (Test-Path -Path $GitDir -PathType Container)) {
-    Write-Error "The directory '.git' was not found at $RepoRoot. Is this a Git repository?"
-    return
+$HooksDestDir = (& git -C $RepoRoot rev-parse --git-path hooks 2>$null)
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($HooksDestDir)) {
+    Write-Error "Not a Git repository at $RepoRoot." -ErrorAction Continue
+    exit 1
+}
+if (-not [System.IO.Path]::IsPathRooted($HooksDestDir)) {
+    $HooksDestDir = Join-Path -Path $RepoRoot -ChildPath $HooksDestDir
 }
 
 if (-not (Test-Path -Path $HooksSrcDir -PathType Container)) {
-    Write-Error "Source hook directory not found at $HooksSrcDir"
-    return
+    Write-Error "Source hook directory not found at $HooksSrcDir" -ErrorAction Continue
+    exit 1
 }
 
 # Ensure destination directory exists
@@ -44,12 +46,16 @@ $SourceHook = Join-Path -Path $HooksSrcDir -ChildPath "pre-push"
 $DestHook = Join-Path -Path $HooksDestDir -ChildPath "pre-push"
 
 if (Test-Path -Path $SourceHook -PathType Leaf) {
+    if (Test-Path -Path $DestHook -PathType Leaf) {
+        Write-Warning "Existing pre-push hook found at $DestHook and will be overwritten."
+    }
     if ($PSCmdlet.ShouldProcess($DestHook, "Copy pre-push hook")) {
         Copy-Item -Path $SourceHook -Destination $DestHook -Force
         Write-Output "Successfully installed pre-push hook."
     }
 } else {
-    Write-Error "pre-push hook source file not found at $SourceHook"
+    Write-Error "pre-push hook source file not found at $SourceHook" -ErrorAction Continue
+    exit 1
 }
 
 Write-Output "Git hook installation completed."
