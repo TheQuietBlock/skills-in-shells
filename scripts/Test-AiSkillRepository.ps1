@@ -113,8 +113,12 @@ foreach ($RelativePath in $RelativePaths) {
                     continue
                 }
                 $Target = [Uri]::UnescapeDataString(($Target -split '[#?]', 2)[0])
-                $LinkPath = Join-Path -Path (Split-Path -Path $FilePath -Parent) -ChildPath $Target
-                if (-not (Test-Path -LiteralPath $LinkPath)) {
+                $LinkPath = [System.IO.Path]::GetFullPath((Join-Path -Path (Split-Path -Path $FilePath -Parent) -ChildPath $Target))
+                $RepoRootPrefix = $RepoRoot.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+                if (-not ($LinkPath.Equals($RepoRoot.TrimEnd('\', '/'), [System.StringComparison]::OrdinalIgnoreCase) -or $LinkPath.StartsWith($RepoRootPrefix, [System.StringComparison]::OrdinalIgnoreCase))) {
+                    $Failures.Add("Local link escapes repository root in ${RelativePath}: $Target")
+                }
+                elseif (-not (Test-Path -LiteralPath $LinkPath)) {
                     $Failures.Add("Broken local link in ${RelativePath}: $Target")
                 }
             }

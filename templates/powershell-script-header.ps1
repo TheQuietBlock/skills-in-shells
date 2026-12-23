@@ -24,6 +24,7 @@ param(
     [string]$ExampleParameter
 )
 
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 try {
@@ -32,6 +33,6 @@ try {
     }
 }
 catch {
-    Write-Error "Operation failed. $($_.Exception.Message)"
+    Write-Error "Operation failed. $($_.Exception.Message)" -ErrorAction Continue
     exit 1
 }

@@ -41,10 +41,15 @@ temp/
 *.pem
 *.pfx
 *.p12
+*.csr
+*.jks
+*.keystore
 id_rsa
 id_dsa
 id_ecdsa
 id_ed25519
+id_ecdsa_sk
+id_ed25519_sk
 
 # Logs and packet captures, which can contain sensitive traffic
 *.log
@@ -53,6 +58,7 @@ logs/
 *.pcapng
 *.cap
 /http-objects/
+/ftp/
 /ftp-files/
 /smb-files/
 
